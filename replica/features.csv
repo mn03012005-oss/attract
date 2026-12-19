@@ -1,0 +1,24 @@
+feature,area,priority,original,clone,notes
+Sensitivity Finder setup (game/DPI/aim style/mousepad/range),finder,must,yes,yes,Includes realistic min-max cm/360 & mousepad guardrails
+Dynamic multi-round sensitivity shifting,finder,must,yes,yes,Log-space stratified exploration + adaptive refinement
+Composite scoring & curve fitting (performance/score/accuracy/deviation),finder,must,yes,yes,Gaussian kernel regression + confidence band
+Advanced Finder screen (toggle runs + timeline slider),finder,must,yes,yes,Interactive outlier exclusion & convergence replay
+Flick vs tracking weight slider & sweet-spot range,finder,should,yes,yes,Fixes community complaint about flat single-number output
+Raw delta 3D FPS camera (no OS accel),engine,must,yes,yes,winit DeviceEvent::MouseMotion + CursorGrabMode::Locked
+3D scenarios: flick/static/tracking/precision/switching,scenarios,must,yes,yes,9 built-in diagnostic & training scenarios
+3D scenarios: mouse pathing & metronome aiming,scenarios,should,yes,yes,Procedural metronome ticks via rodio
+Real-time telemetry (TTK/accuracy/overshoot/undershoot/smoothness/deviation),analytics,must,yes,yes,Computed per target acquisition & tracking window
+Multi-game sensitivity converter (cm/360 & eDPI),converter,must,yes,yes,CS2/Valorant/Apex/OW2/R6/Fortnite/CoD/PUBG/Quake/Custom
+ADS/scope scaling & X/Y multipliers & FOV override,converter,must,yes,yes,0% focal-length + monitor distance coefficient formula
+Custom playlists & warmup routines,training,should,yes,yes,Create/edit/launch/import/export .playlist.json
+Run replay viewer (timeline scrubber + speed + actual vs ideal path),replay,must,yes,yes,0.25x-2x playback with overshoot/undershoot markers
+Hit/kill breakdown charts,replay,should,yes,yes,Per-kill TTK & overshoot chart synced to replay
+Scenario Creator (arena/targets/movement/scoring/presets),creator,should,yes,yes,Live playtest button, delete, & .scenario.json export/import
+Crosshair builder (lines/gap/thickness/dot/outline/color/opacity),settings,must,yes,yes,Live preview shared between settings & 3D HUD
+Theme/target/wall/background colors & HUD toggles,settings,should,yes,yes,5 high-contrast presets + custom RGB
+Procedural hit/kill/metronome audio & volume controls,settings,should,yes,yes,Pure Rust WASAPI synthesis via rodio
+Keybinds & FPS cap & mouse polling Hz readout,settings,should,yes,yes,Live input frequency readout
+Multi-profile local leaderboards & score history,stats,should,yes,yes,Persisted in local JSON data/ directory
+Portable scenario/playlist JSON import/export,content,could,no,yes,Clean-room replacement for Steam Workshop
+Steam Workshop servers & global multiplayer leaderboards,social,skip,yes,skip,Requires Oblivity/Steam backend (out of scope)
+Oblivity trademark/UI assets/proprietary binaries,brand,skip,yes,skip,Clean-room original Attract branding & assets
