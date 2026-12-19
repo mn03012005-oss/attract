@@ -250,6 +250,28 @@ impl ArenaRenderer {
         let [aw, ah, ad] = sim.scenario.arena_size;
         build_arena_box(&mut verts, aw, ah, ad);
 
+        // 3D cover walls & boxes for SpikeAtlas-style crosshair placement arenas
+        for cb in &sim.scenario.cover_boxes {
+            build_box(
+                &mut verts,
+                Vec3::from_array(cb.center),
+                Vec3::from_array(cb.half_extents),
+                cb.color,
+            );
+        }
+
+        // Optional horizontal head-level reference line (H-Line at eye/head height y = 1.70m)
+        if sim.scenario.show_head_line {
+            let line_z = -ad + 0.08;
+            let hw = aw * 0.5 + 3.5;
+            build_box(
+                &mut verts,
+                Vec3::new(0.0, CAMERA_POS.y, line_z),
+                Vec3::new(hw, 0.025, 0.04),
+                [0.98, 0.80, 0.24],
+            );
+        }
+
         for t in &sim.targets {
             let f = t.hit_flash.clamp(0.0, 1.0);
             let col = [

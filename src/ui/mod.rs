@@ -3,6 +3,7 @@ pub mod creator_ui;
 pub mod finder_ui;
 pub mod home;
 pub mod hud;
+pub mod practice_hub;
 pub mod replay_ui;
 pub mod settings_ui;
 pub mod stats_ui;

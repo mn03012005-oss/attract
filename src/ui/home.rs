@@ -106,6 +106,9 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
                 if ui.button("Run Daily Warmup").clicked() {
                     app.launch_playlist("daily_warmup");
                 }
+                if ui.button(egui::RichText::new("Aim Lab & VALORANT").strong().color(acc)).clicked() {
+                    app.screen = Screen::PracticeHub;
+                }
                 if ui.button("Browse Scenarios").clicked() {
                     app.screen = Screen::Training;
                 }

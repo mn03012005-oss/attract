@@ -57,6 +57,8 @@ pub enum ScenarioCategory {
     Switching,
     Pathing,
     Metronome,
+    Reaction,
+    CrosshairPlacement,
 }
 
 impl ScenarioCategory {
@@ -69,6 +71,8 @@ impl ScenarioCategory {
             ScenarioCategory::Switching,
             ScenarioCategory::Pathing,
             ScenarioCategory::Metronome,
+            ScenarioCategory::Reaction,
+            ScenarioCategory::CrosshairPlacement,
         ]
     }
 
@@ -81,11 +85,53 @@ impl ScenarioCategory {
             ScenarioCategory::Switching => "Switching",
             ScenarioCategory::Pathing => "Pathing",
             ScenarioCategory::Metronome => "Metronome",
+            ScenarioCategory::Reaction => "Reaction",
+            ScenarioCategory::CrosshairPlacement => "Crosshair Placement",
         }
     }
 
     pub fn is_tracking(self) -> bool {
         matches!(self, ScenarioCategory::Tracking | ScenarioCategory::Pathing)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CoverBox {
+    pub center: [f32; 3],
+    pub half_extents: [f32; 3],
+    pub color: [f32; 3],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Difficulty {
+    Easy,
+    Medium,
+    Hard,
+}
+
+impl Difficulty {
+    pub fn label(self) -> &'static str {
+        match self {
+            Difficulty::Easy => "Easy",
+            Difficulty::Medium => "Medium",
+            Difficulty::Hard => "Hard",
+        }
+    }
+
+    pub fn radius_scale(self) -> f32 {
+        match self {
+            Difficulty::Easy => 1.25,
+            Difficulty::Medium => 1.0,
+            Difficulty::Hard => 0.78,
+        }
+    }
+
+    pub fn speed_scale(self) -> f32 {
+        match self {
+            Difficulty::Easy => 0.78,
+            Difficulty::Medium => 1.0,
+            Difficulty::Hard => 1.28,
+        }
     }
 }
 
@@ -161,6 +207,18 @@ pub struct ScenarioDef {
     pub score_per_hit: f32,
     pub miss_penalty: f32,
     pub require_fire_on_track: bool,
+    /// Optional 3D cover walls/boxes for crosshair placement & angle holding drills
+    #[serde(default)]
+    pub cover_boxes: Vec<CoverBox>,
+    /// Optional fixed head-height spawn spots ([x, y, z]) for pre-aim peeking bots
+    #[serde(default)]
+    pub peek_spots: Vec<[f32; 3]>,
+    /// Draw horizontal head-level guide line (H-Line) across the 3D arena
+    #[serde(default)]
+    pub show_head_line: bool,
+    /// Optional pack tag: "aimlab", "okiaimx", "spikeatlas", or ""
+    #[serde(default)]
+    pub pack: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

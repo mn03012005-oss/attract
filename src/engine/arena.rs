@@ -115,18 +115,23 @@ impl ArenaSim {
         let r = self.scenario.target_radius;
 
         let mut pos = center;
-        for _ in 0..16 {
-            let cand = Vec3::new(
-                center.x + rng.gen_range(-hw..=hw),
-                (center.y + rng.gen_range(-hh..=hh)).max(r + 0.5),
-                center.z + rng.gen_range(-hd..=hd),
-            );
-            let min_gap = r * 2.55;
-            if self.targets.iter().all(|t| t.pos.distance(cand) > min_gap) {
+        if !self.scenario.peek_spots.is_empty() {
+            let pick = rng.gen_range(0..self.scenario.peek_spots.len());
+            pos = Vec3::from_array(self.scenario.peek_spots[pick]);
+        } else {
+            for _ in 0..16 {
+                let cand = Vec3::new(
+                    center.x + rng.gen_range(-hw..=hw),
+                    (center.y + rng.gen_range(-hh..=hh)).max(r + 0.5),
+                    center.z + rng.gen_range(-hd..=hd),
+                );
+                let min_gap = r * 2.55;
+                if self.targets.iter().all(|t| t.pos.distance(cand) > min_gap) {
+                    pos = cand;
+                    break;
+                }
                 pos = cand;
-                break;
             }
-            pos = cand;
         }
 
         let dir_x = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
@@ -162,6 +167,18 @@ impl ArenaSim {
 
     pub fn raycast_target_index(&self) -> Option<usize> {
         let dir = self.look_dir();
+        // Check closest 3D cover wall distance so shots don't pierce walls in Pre-Aim arenas
+        let mut wall_dist = f32::INFINITY;
+        for cb in &self.scenario.cover_boxes {
+            let c = Vec3::from_array(cb.center);
+            let h = Vec3::from_array(cb.half_extents);
+            if let Some(d) = intersect_aabb(CAMERA_POS, dir, c - h, c + h) {
+                if d < wall_dist {
+                    wall_dist = d;
+                }
+            }
+        }
+
         let mut best: Option<(usize, f32)> = None;
         for (idx, t) in self.targets.iter().enumerate() {
             let hit = match self.scenario.target_shape {
@@ -182,7 +199,7 @@ impl ArenaSim {
                 }
             };
             if let Some(dist) = hit {
-                if best.map(|(_, bd)| dist < bd).unwrap_or(true) {
+                if dist < wall_dist && best.map(|(_, bd)| dist < bd).unwrap_or(true) {
                     best = Some((idx, dist));
                 }
             }
@@ -559,5 +576,29 @@ mod tests {
         assert_eq!(sim.raycast_target_index(), Some(0));
         let ev = sim.fire_click();
         assert_eq!(ev, vec![ArenaEvent::Kill]);
+    }
+
+    #[test]
+    fn cover_wall_blocks_raycast_to_target_behind_wall() {
+        let mut sc = builtin_scenarios()[0].clone();
+        sc.cover_boxes.push(crate::data::models::CoverBox {
+            center: [0.0, 1.7, -5.0],
+            half_extents: [2.0, 2.0, 0.4],
+            color: [0.2, 0.2, 0.2],
+        });
+        let mut sim = ArenaSim::new(sc, "wall_test".into(), 40.0, 103.0);
+        sim.targets.clear();
+        sim.targets.push(Target {
+            id: 1,
+            pos: CAMERA_POS + Vec3::new(0.0, 0.0, -10.0),
+            vel: Vec3::ZERO,
+            radius: 0.5,
+            hp: 1.0,
+            max_hp: 1.0,
+            phase: 0.0,
+            dir_timer: 1.0,
+            hit_flash: 0.0,
+        });
+        assert_eq!(sim.raycast_target_index(), None);
     }
 }

@@ -74,6 +74,15 @@ pub fn render(ctx: &egui::Context, app: &mut AppState) {
                             ui.separator();
                             ui.label(format!("Acc {:.1}%", metrics_live.accuracy * 100.0));
                         }
+                        if sim.scenario.show_head_line {
+                            ui.separator();
+                            let h_col = if sim.pitch_deg.abs() <= 1.5 {
+                                Color32::from_rgb(90, 240, 165)
+                            } else {
+                                Color32::from_rgb(255, 198, 92)
+                            };
+                            ui.label(egui::RichText::new(format!("H-Line {:+.1}°", sim.pitch_deg)).color(h_col));
+                        }
                         let is_finder = matches!(app.play_queue, Some(PlayQueue::Finder { .. }));
                         if !(is_finder && app.settings.hud.hide_sens_in_finder) {
                             ui.separator();

@@ -1,6 +1,6 @@
 use crate::data::models::{
-    FinderConfig, FinderSession, FinderWeights, GameDef, PlaylistDef, Profile, ReplayData,
-    RunRecord, ScenarioCategory, ScenarioDef, Settings,
+    Difficulty, FinderConfig, FinderSession, FinderWeights, GameDef, PlaylistDef, Profile,
+    ReplayData, RunRecord, ScenarioCategory, ScenarioDef, Settings,
 };
 use crate::data::presets::{
     builtin_games, builtin_playlists, builtin_scenarios, default_finder_scenarios,
@@ -11,18 +11,26 @@ use crate::engine::audio::AudioEngine;
 use crate::math::finder::{generate_exploration_plan, pick_refinement_cm, FinderRoundPlan};
 use crate::math::sens::deg_per_count;
 use crate::ui::{
-    accent, apply_theme, converter_ui, creator_ui, finder_ui, home, hud, replay_ui, settings_ui,
-    stats_ui, training_ui,
+    accent, apply_theme, converter_ui, creator_ui, finder_ui, home, hud, practice_hub, replay_ui,
+    settings_ui, stats_ui, training_ui,
 };
 use chrono::Utc;
 use egui::{Color32, RichText};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PracticeTab {
+    AimLab,
+    Okiaimx,
+    PreAim,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Home,
     FinderSetup,
     FinderResults,
+    PracticeHub,
     Training,
     Converter,
     Replay,
@@ -132,6 +140,11 @@ pub struct AppState {
     pub new_profile_name: String,
     pub stats_selected_scenario: String,
 
+    pub practice_tab: PracticeTab,
+    pub practice_difficulty: Difficulty,
+    pub preaim_show_head_line: bool,
+    pub preaim_duration_sec: f32,
+
     pub toast: Option<(String, Instant)>,
     pub theme_dirty: bool,
 }
@@ -216,6 +229,10 @@ impl AppState {
             creator_import_buf: String::new(),
             new_profile_name: String::new(),
             stats_selected_scenario,
+            practice_tab: PracticeTab::AimLab,
+            practice_difficulty: Difficulty::Medium,
+            preaim_show_head_line: true,
+            preaim_duration_sec: 45.0,
             toast: None,
             theme_dirty: true,
         }
@@ -665,6 +682,7 @@ impl AppState {
                     (Screen::Home, "Home"),
                     (Screen::FinderSetup, "Sensitivity Finder"),
                     (Screen::FinderResults, "Finder Results"),
+                    (Screen::PracticeHub, "Aim Lab & VALORANT"),
                     (Screen::Training, "Training & Playlists"),
                     (Screen::Converter, "Game Converter"),
                     (Screen::Replay, "Replay & Analysis"),
@@ -704,6 +722,7 @@ impl AppState {
                     Screen::Home => home::render(ui, self),
                     Screen::FinderSetup => finder_ui::render_setup(ui, self),
                     Screen::FinderResults => finder_ui::render_results(ui, self),
+                    Screen::PracticeHub => practice_hub::render(ui, self),
                     Screen::Training => training_ui::render(ui, self),
                     Screen::Converter => converter_ui::render(ui, self),
                     Screen::Replay => replay_ui::render(ui, self),
