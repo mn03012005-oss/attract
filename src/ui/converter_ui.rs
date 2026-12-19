@@ -105,7 +105,7 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
 
     ui.add_space(12.0);
     ui.horizontal_wrapped(|ui| {
-        kpi_card(ui, &format!("{} Sensitivity", dst_game.name), &format!("{converted:.4}"), &format!("Yaw {dst_yaw}°/cnt"), acc);
+        kpi_card(ui, &format!("{} Sensitivity", dst_game.name), &format!("{converted:.3}"), &format!("Yaw {dst_yaw}°/cnt"), acc);
         kpi_card(ui, "Physical cm/360", &format!("{cm:.2} cm"), &format!("{:.2} in/360", cm / 2.54), Color32::WHITE);
         kpi_card(ui, "Target eDPI", &format!("{dst_edpi:.0}"), &format!("at {} DPI", app.converter.target_dpi as u32), Color32::WHITE);
         kpi_card(ui, "360° per Mousepad", &format!("{pad_turns:.2}×"), &format!("on {:.0} cm pad", app.active_profile().mousepad_width_cm), Color32::WHITE);
@@ -114,8 +114,8 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         if ui.button("Copy Converted Sens").clicked() {
-            ui.ctx().copy_text(format!("{converted:.4}"));
-            app.notify(format!("Copied {converted:.4} to clipboard"));
+            ui.ctx().copy_text(format!("{converted:.3}"));
+            app.notify(format!("Copied {converted:.3} to clipboard"));
         }
         if ui.button("Apply cm/360 to Active Profile").clicked() {
             let tdpi = app.converter.target_dpi;
@@ -150,7 +150,7 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
                 ui.label(&p.name);
                 ui.label(format!("{:.1}", p.fov_deg));
                 ui.label(format!("{m:.4}"));
-                ui.label(format!("{eff:.4}"));
+                ui.label(format!("{eff:.3}"));
                 ui.label(format!("{ads_cm:.2} cm"));
                 ui.end_row();
             }

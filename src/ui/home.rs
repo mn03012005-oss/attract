@@ -43,7 +43,7 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
         kpi_card(
             ui,
             &format!("{game_name} Sens"),
-            &format!("{game_sens:.4}"),
+            &format!("{game_sens:.3}"),
             &format!("eDPI {:.0}", profile.dpi * game_sens),
             Color32::from_rgb(235, 242, 250),
         );

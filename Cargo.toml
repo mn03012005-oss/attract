@@ -1,6 +1,6 @@
 [package]
 name = "attract"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Attract — Native Rust 3D Aim Trainer & Sensitivity Finder"
 license = "MIT"

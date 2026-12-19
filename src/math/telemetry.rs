@@ -14,6 +14,7 @@ pub struct AcquisitionState {
     pub dir_y: f32,
     pub prev_proj: f32,
     pub prev_speed: f32,
+    pub last_undershoot_t: f32,
     pub slowing_before_target: bool,
     pub undershoot_count: u32,
     pub undershoot_deg: f32,
@@ -39,6 +40,7 @@ impl AcquisitionState {
             dir_y: dy / dist,
             prev_proj: 0.0,
             prev_speed: 0.0,
+            last_undershoot_t: -1.0,
             slowing_before_target: false,
             undershoot_count: 0,
             undershoot_deg: 0.0,
@@ -83,6 +85,7 @@ pub struct TelemetryTracker {
     prev_t: Option<f32>,
     prev_yaw: f32,
     prev_pitch: f32,
+    has_prev_vel: bool,
     prev_vx: f32,
     prev_vy: f32,
     jerk_sq_sum: f64,
@@ -116,26 +119,25 @@ impl TelemetryTracker {
             self.on_target_time += dt.max(0.0);
         }
 
-        // Compute angular velocity & jerk for smoothness
+        // Compute polling-rate-independent angular velocity & jerk in ~20ms bins (50 Hz)
         if let Some(pt) = self.prev_t {
-            let fdt = (t - pt).max(0.001);
-            if fdt < 0.1 {
+            let fdt = t - pt;
+            if fdt >= 0.018 && fdt < 0.25 {
                 let vx = angle_diff(ay, self.prev_yaw) / fdt;
                 let vy = (ap - self.prev_pitch) / fdt;
                 let speed = (vx * vx + vy * vy).sqrt();
 
-                let ax = (vx - self.prev_vx) / fdt;
-                let ay_acc = (vy - self.prev_vy) / fdt;
-                let acc_mag = (ax * ax + ay_acc * ay_acc).sqrt();
-
-                // Sample jerk when hand is actively moving (ignore idle rest)
-                if speed > 3.0 {
+                // Only compute acceleration once we have a real previous velocity sample
+                if self.has_prev_vel && speed > 4.0 {
+                    let ax = (vx - self.prev_vx) / fdt;
+                    let ay_acc = (vy - self.prev_vy) / fdt;
+                    let acc_mag = (ax * ax + ay_acc * ay_acc).sqrt();
                     self.jerk_sq_sum += (acc_mag as f64) * (acc_mag as f64);
                     self.vel_sq_sum += (speed as f64) * (speed as f64);
                     self.jerk_samples += 1;
                 }
 
-                // Update active flick acquisition geometry
+                // Update active flick acquisition geometry (capped & debounced undershoot detection)
                 if let Some(acq) = self.active_acq.as_mut() {
                     if let Some((ty, tp, r_deg)) = target {
                         acq.target_yaw = ty;
@@ -153,14 +155,18 @@ impl TelemetryTracker {
                     acq.perp_sq_sum += perp * perp;
                     acq.perp_samples += 1;
 
-                    // Detect undershoot: player decelerates and nearly stops short of target edge
                     let gap = acq.total_dist - acq.target_r_deg - proj;
-                    if gap > 0.35 && acq.prev_proj > 0.5 {
-                        if speed < acq.prev_speed * 0.45 && acq.prev_speed > 18.0 {
+                    if gap > 0.6 && acq.prev_proj > 0.8 && acq.undershoot_count < 3 {
+                        if speed < acq.prev_speed * 0.4 && acq.prev_speed > 24.0 {
                             acq.slowing_before_target = true;
-                        } else if acq.slowing_before_target && speed > 14.0 && proj > acq.prev_proj {
+                        } else if acq.slowing_before_target
+                            && speed > 16.0
+                            && proj > acq.prev_proj + 0.1
+                            && (t - acq.last_undershoot_t) > 0.08
+                        {
                             acq.undershoot_count += 1;
-                            acq.undershoot_deg += gap.max(0.0);
+                            acq.undershoot_deg += gap.min(20.0);
+                            acq.last_undershoot_t = t;
                             acq.slowing_before_target = false;
                         }
                     }
@@ -170,7 +176,20 @@ impl TelemetryTracker {
 
                 self.prev_vx = vx;
                 self.prev_vy = vy;
+                self.has_prev_vel = true;
+                self.prev_t = Some(t);
+                self.prev_yaw = ay;
+                self.prev_pitch = ap;
+            } else if fdt >= 0.25 {
+                self.has_prev_vel = false;
+                self.prev_t = Some(t);
+                self.prev_yaw = ay;
+                self.prev_pitch = ap;
             }
+        } else {
+            self.prev_t = Some(t);
+            self.prev_yaw = ay;
+            self.prev_pitch = ap;
         }
 
         // Tracking error relative to target center
@@ -183,10 +202,6 @@ impl TelemetryTracker {
                 self.track_err_samples += 1;
             }
         }
-
-        self.prev_t = Some(t);
-        self.prev_yaw = ay;
-        self.prev_pitch = ap;
     }
 
     /// Call on kill (or confirmed hit acquisition) to finalize overshoot/undershoot/TTK.
@@ -315,7 +330,7 @@ mod tests {
         for i in 0..100 {
             let t = i as f32 * 0.01;
             smooth.record_frame(t, 0.01, t * 20.0, 0.0, Some((t * 20.0, 0.0, 1.5)), true);
-            let wob = if i % 2 == 0 { 1.2 } else { -1.2 };
+            let wob = if (i / 2) % 2 == 0 { 1.2 } else { -1.2 };
             jitter.record_frame(t, 0.01, t * 20.0 + wob, 0.0, Some((t * 20.0, 0.0, 1.5)), true);
         }
         let ms = smooth.finalize();

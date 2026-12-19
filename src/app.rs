@@ -41,6 +41,7 @@ pub enum PlayQueue {
     },
     Finder {
         session_id: String,
+        dpi: f32,
         plan: Vec<FinderRoundPlan>,
         current_idx: usize,
         total: usize,
@@ -359,6 +360,16 @@ impl AppState {
     pub fn start_finder_session(&mut self) {
         let mut rng = rand::thread_rng();
         let cfg = self.finder_draft.clone();
+        // Keep active profile hardware settings synced with Finder config so simulation DPI matches output DPI
+        {
+            let p = self.active_profile_mut();
+            p.dpi = cfg.dpi;
+            p.preferred_game_id = cfg.game_id.clone();
+            p.aim_style = cfg.aim_style;
+            p.mousepad_width_cm = cfg.mousepad_width_cm;
+        }
+        self.save_profiles();
+
         let plan = generate_exploration_plan(&cfg, &mut rng);
         if plan.is_empty() {
             self.notify("Pick at least one scenario for the Finder.");
@@ -393,6 +404,7 @@ impl AppState {
 
         self.play_queue = Some(PlayQueue::Finder {
             session_id,
+            dpi: cfg.dpi,
             plan,
             current_idx: 0,
             total,
@@ -434,7 +446,10 @@ impl AppState {
         if self.play_paused {
             return;
         }
-        let dpi = self.active_profile().dpi;
+        let dpi = match &self.play_queue {
+            Some(PlayQueue::Finder { dpi, .. }) => *dpi,
+            _ => self.active_profile().dpi,
+        };
         let xm = self.settings.x_mult;
         let ym = self.settings.y_mult;
         if let Some(sim) = self.arena.as_mut() {
@@ -494,9 +509,9 @@ impl AppState {
 
     fn advance_queue(&mut self, save_completed: bool) {
         let finished_sim = self.arena.take();
-        let finder_session_id = match &self.play_queue {
-            Some(PlayQueue::Finder { session_id, .. }) => Some(session_id.clone()),
-            _ => None,
+        let (finder_session_id, session_dpi) = match &self.play_queue {
+            Some(PlayQueue::Finder { session_id, dpi, .. }) => (Some(session_id.clone()), *dpi),
+            _ => (None, self.active_profile().dpi),
         };
 
         let mut saved_run_id: Option<String> = None;
@@ -514,7 +529,7 @@ impl AppState {
                     finder_session_id: finder_session_id.clone(),
                     timestamp: Utc::now(),
                     cm_per_360: sim.cm_per_360,
-                    dpi: self.active_profile().dpi,
+                    dpi: session_dpi,
                     metrics,
                     included: true,
                     has_replay,
@@ -559,7 +574,7 @@ impl AppState {
                 self.screen = Screen::Stats;
                 self.notify(format!("Completed playlist: {name}"));
             }
-            PlayQueue::Finder { session_id, plan, current_idx, total, .. } => {
+            PlayQueue::Finder { session_id, dpi, plan, current_idx, total, .. } => {
                 let next_idx = current_idx + 1;
                 if next_idx < plan.len() {
                     let next = plan[next_idx].clone();
@@ -571,6 +586,7 @@ impl AppState {
                     }
                     self.play_queue = Some(PlayQueue::Finder {
                         session_id,
+                        dpi,
                         plan,
                         current_idx: next_idx,
                         total,
@@ -599,6 +615,7 @@ impl AppState {
                     sc.duration_sec = cfg.round_duration_sec;
                     self.play_queue = Some(PlayQueue::Finder {
                         session_id,
+                        dpi,
                         plan,
                         current_idx: next_idx,
                         total,

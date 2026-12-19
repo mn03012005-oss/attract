@@ -2,7 +2,7 @@ use crate::app::{AppState, Screen};
 use crate::data::models::{AimStyle, FinderWeights};
 use crate::math::finder::analyze_runs;
 use crate::math::sens::sens_from_cm360;
-use crate::ui::{accent, card_frame, kpi_card, section_title};
+use crate::ui::{accent, card_frame, section_title};
 use egui::{Color32, Stroke, Ui};
 use egui_plot::{Line, Plot, PlotPoints, Points, Polygon, VLine};
 
@@ -235,56 +235,105 @@ pub fn render_results(ui: &mut Ui, app: &mut AppState) {
 
     if let Some(ref a) = analysis {
         let rec_sens = sens_from_cm360(session.config.dpi, a.recommended_cm_per_360, game.yaw_deg_per_count);
-        ui.add_space(8.0);
-        ui.horizontal_wrapped(|ui| {
-            kpi_card(
-                ui,
-                "Optimal cm/360",
-                &format!("{:.2} cm", a.recommended_cm_per_360),
-                &format!("Sweet spot {:.1}–{:.1} cm", a.sweet_spot_min_cm, a.sweet_spot_max_cm),
-                acc,
-            );
-            kpi_card(
-                ui,
-                &format!("{} Sens", game.name),
-                &format!("{rec_sens:.4}"),
-                &format!("eDPI {:.0} @ {} DPI", rec_sens * session.config.dpi, session.config.dpi as u32),
-                Color32::WHITE,
-            );
-            kpi_card(
-                ui,
-                "Confidence",
-                &format!("{:.0}%", a.confidence),
-                &format!("{}/{} runs included", a.included_runs, a.total_runs),
-                if a.confidence >= 70.0 {
-                    Color32::from_rgb(90, 232, 165)
-                } else {
-                    Color32::from_rgb(255, 198, 92)
-                },
-            );
-        });
+        let dpi_mismatch = session_runs
+            .iter()
+            .any(|r| (r.dpi - session.config.dpi).abs() > 1.0);
 
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            if ui.button(egui::RichText::new("Apply Optimal Sensitivity").strong().color(acc)).clicked() {
-                let p = app.active_profile_mut();
-                p.active_cm_per_360 = a.recommended_cm_per_360;
-                p.dpi = session.config.dpi;
-                p.preferred_game_id = game.id.clone();
-                app.save_profiles();
-                if let Some(s) = app.finder_sessions.get_mut(idx) {
-                    s.estimated_cm_per_360 = Some(a.recommended_cm_per_360);
-                    s.sweet_spot_min_cm = Some(a.sweet_spot_min_cm);
-                    s.sweet_spot_max_cm = Some(a.sweet_spot_max_cm);
+        // Big, unmistakable post-calibration Hero Result Card
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(18, 28, 38))
+            .stroke(Stroke::new(2.0_f32, acc))
+            .corner_radius(egui::CornerRadius::same(12))
+            .inner_margin(egui::Margin::symmetric(22, 18))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(
+                            egui::RichText::new(format!("YOUR {} SENSITIVITY", game.name.to_uppercase()))
+                                .size(12.5)
+                                .strong()
+                                .color(acc),
+                        );
+                        ui.label(
+                            egui::RichText::new(format!("{rec_sens:.3}"))
+                                .size(50.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{:.2} cm/360  ·  Sweet Spot {:.1}–{:.1} cm  ·  eDPI {:.0} @ {} DPI  ·  Confidence {:.0}% ({}/{} runs)",
+                                a.recommended_cm_per_360,
+                                a.sweet_spot_min_cm,
+                                a.sweet_spot_max_cm,
+                                rec_sens * session.config.dpi,
+                                session.config.dpi as u32,
+                                a.confidence,
+                                a.included_runs,
+                                a.total_runs
+                            ))
+                            .size(13.0)
+                            .color(Color32::from_rgb(176, 196, 220)),
+                        );
+                    });
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    egui::RichText::new(format!("Copy {rec_sens:.3}"))
+                                        .size(16.0)
+                                        .strong()
+                                        .color(Color32::BLACK),
+                                )
+                                .fill(acc)
+                                .min_size(egui::Vec2::new(138.0, 44.0)),
+                            )
+                            .clicked()
+                        {
+                            ui.ctx().copy_text(format!("{rec_sens:.3}"));
+                            app.notify(format!("Copied {rec_sens:.3} for {}", game.name));
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    egui::RichText::new("Apply to Profile").size(14.5).strong(),
+                                )
+                                .min_size(egui::Vec2::new(138.0, 44.0)),
+                            )
+                            .clicked()
+                        {
+                            let p = app.active_profile_mut();
+                            p.active_cm_per_360 = a.recommended_cm_per_360;
+                            p.dpi = session.config.dpi;
+                            p.preferred_game_id = game.id.clone();
+                            app.save_profiles();
+                            if let Some(s) = app.finder_sessions.get_mut(idx) {
+                                s.estimated_cm_per_360 = Some(a.recommended_cm_per_360);
+                                s.sweet_spot_min_cm = Some(a.sweet_spot_min_cm);
+                                s.sweet_spot_max_cm = Some(a.sweet_spot_max_cm);
+                            }
+                            app.save_finder_sessions();
+                            app.notify(format!(
+                                "Applied {:.2} cm/360 ({rec_sens:.3} in {})",
+                                a.recommended_cm_per_360, game.name
+                            ));
+                        }
+                    });
+                });
+
+                if dpi_mismatch {
+                    ui.add_space(6.0);
+                    ui.label(
+                        egui::RichText::new(
+                            "Note: This older session was recorded with a mismatched profile DPI — re-run a fresh calibration in v0.1.1+ for exact 1:1 physical feel.",
+                        )
+                        .size(11.5)
+                        .color(Color32::from_rgb(255, 198, 92)),
+                    );
                 }
-                app.save_finder_sessions();
-                app.notify(format!("Applied {:.2} cm/360 ({rec_sens:.4} in {})", a.recommended_cm_per_360, game.name));
-            }
-            if ui.button("Copy Game Sens").clicked() {
-                ui.ctx().copy_text(format!("{rec_sens:.4}"));
-                app.notify(format!("Copied {rec_sens:.4}"));
-            }
-        });
+            });
 
         ui.add_space(10.0);
         card_frame().show(ui, |ui| {
@@ -394,7 +443,7 @@ pub fn render_results(ui: &mut Ui, app: &mut AppState) {
     card_frame().show(ui, |ui| {
         ui.label(egui::RichText::new("Calibration Runs (Toggle Outliers)").strong().size(14.5));
         egui::Grid::new("finder_runs_grid").striped(true).spacing([14.0, 6.0]).show(ui, |ui| {
-            for h in ["Use", "#", "Scenario", "cm/360", "Score", "Acc", "TTK", "Overshoot", "Smooth", "Dev", ""] {
+            for h in ["Use", "#", "Scenario", "Sens", "cm/360", "Score", "Acc", "TTK", "Overshoot", "Smooth", "Dev", ""] {
                 ui.label(egui::RichText::new(h).strong().color(Color32::from_rgb(150, 165, 185)));
             }
             ui.end_row();
@@ -403,8 +452,10 @@ pub fn render_results(ui: &mut Ui, app: &mut AppState) {
                 if ui.checkbox(&mut inc, "").changed() {
                     toggle_run_id = Some(r.id.clone());
                 }
+                let r_sens = sens_from_cm360(session.config.dpi, r.cm_per_360, game.yaw_deg_per_count);
                 ui.label(format!("{}", i + 1));
                 ui.label(&r.scenario_name);
+                ui.label(egui::RichText::new(format!("{r_sens:.3}")).strong().color(acc));
                 ui.label(format!("{:.2}", r.cm_per_360));
                 ui.label(format!("{:.0}", r.metrics.score));
                 ui.label(format!("{:.1}%", r.metrics.accuracy * 100.0));
