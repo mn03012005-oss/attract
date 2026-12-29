@@ -8,8 +8,9 @@
 Grab the latest **`attract-windows-x86_64.zip`** from the **[Releases page](https://github.com/mn03012005-oss/attract/releases)**, unzip it, and run `attract.exe`. No installer required — all settings, profiles, runs, replays, and custom scenarios are stored portably in `./data/`.
 
 ## Features
-- **Aim Lab & VALORANT Practice Hub (New in v0.2.0)**
+- **Aim Lab & VALORANT Practice Hub**
   - **Aim Lab Setup:** Gridshot, Sixshot, Microshot, Spidershot, Motionshot, Strafetrack + live **Rank Tier badge** (`Bronze`–`Grandmaster`), 6-skill breakdown chart, and **Aim Lab** profile in the Game Converter
+  - **AimPro (`aimpro.world`) — New in v0.3.0:** Dedicated widget/tab + Home shortcut, 4 VALORANT map-angle drills (*Ascent A Main — Angle Hold*, *Haven C Long — Peek Clear*, *Split Mid — Slice & Reset*, *Smoke Edge — Pop-Peek*), **AimPro Val Drills** playlist, 1:1 sens copy (`0.XXX`), H-Line toggle, best pre-aim accuracy card, and quick link to `https://aimpro.world/`
   - **OKIAIMX-Style Tactical Warmup:** Close & long reaction duels, first-shot snap flicks, multi-opponent switching, live `Easy` / `Medium` / `Hard` difficulty scaling, reaction TTK readout, 5-min pre-queue routine, and quick link to `okiaimx.app`
   - **3D Crosshair Placement (SpikeAtlas-Style):** Real 3D cover walls & pillars rendered in `wgpu` with **shot occlusion** and a **Head-Level Horizon Line (`H-Line`, y = 1.70m)** + live `±X.X°` head-height deviation HUD across *Chokepoint Hold (A Main)*, *Multi-Angle Peek (Site Clear)*, and *Site Retake (Off-Angles)*, plus quick link to `spikeatlas.com/en-us/trainer/`
 - **Sensitivity Finder & Big Hero Result Card**

@@ -109,6 +109,10 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
                 if ui.button(egui::RichText::new("Aim Lab & VALORANT").strong().color(acc)).clicked() {
                     app.screen = Screen::PracticeHub;
                 }
+                if ui.button("AimPro (aimpro.world)").clicked() {
+                    app.practice_tab = crate::app::PracticeTab::AimPro;
+                    app.screen = Screen::PracticeHub;
+                }
                 if ui.button("Browse Scenarios").clicked() {
                     app.screen = Screen::Training;
                 }

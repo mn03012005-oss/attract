@@ -69,13 +69,14 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
     section_title(
         ui,
         "Aim Lab & VALORANT Practice Hub",
-        "Aim Lab-style skill ranks, OKIAIMX tactical reaction warmup, and SpikeAtlas-style 3D crosshair placement",
+        "Aim Lab skill ranks, AimPro (aimpro.world) map drills, OKIAIMX tactical warmup & SpikeAtlas 3D crosshair placement",
     );
 
     // Top tab selector + shared Difficulty
     ui.horizontal_wrapped(|ui| {
         for (tab, label) in [
             (PracticeTab::AimLab, "Aim Lab Setup"),
+            (PracticeTab::AimPro, "AimPro (aimpro.world)"),
             (PracticeTab::Okiaimx, "OKIAIMX Drills"),
             (PracticeTab::PreAim, "3D Crosshair Placement (SpikeAtlas)"),
         ] {
@@ -100,6 +101,7 @@ pub fn render(ui: &mut Ui, app: &mut AppState) {
 
     match app.practice_tab {
         PracticeTab::AimLab => render_aimlab(ui, app, acc),
+        PracticeTab::AimPro => render_aimpro(ui, app, acc),
         PracticeTab::Okiaimx => render_okiaimx(ui, app, acc),
         PracticeTab::PreAim => render_preaim(ui, app, acc),
     }
@@ -200,6 +202,95 @@ fn render_aimlab(ui: &mut Ui, app: &mut AppState, acc: Color32) {
 
     ui.add_space(10.0);
     render_pack_grid(ui, app, "aimlab", acc, false);
+}
+
+fn render_aimpro(ui: &mut Ui, app: &mut AppState, acc: Color32) {
+    let profile = app.active_profile().clone();
+    let val_sens = sens_from_cm360(profile.dpi, profile.active_cm_per_360, 0.07);
+    let pid = &app.settings.active_profile_id;
+    let preaim_runs: Vec<_> = app
+        .runs
+        .iter()
+        .filter(|r| {
+            &r.profile_id == pid
+                && (r.scenario_id.starts_with("aimpro_")
+                    || r.category == ScenarioCategory::CrosshairPlacement)
+        })
+        .collect();
+    let run_count = preaim_runs.len();
+    let best_acc = preaim_runs
+        .iter()
+        .map(|r| r.metrics.accuracy * 100.0)
+        .fold(0.0_f32, f32::max);
+
+    card_frame().show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(egui::RichText::new("AimPro (aimpro.world) — Val Drills & Map Angles").size(16.0).strong());
+                ui.label(
+                    egui::RichText::new(
+                        "VALORANT map-angle drills (Ascent A Main, Haven C Long, Split Mid & Smoke Edge Pop-Peek) with 1:1 sens scaling, 3D cover occlusion, H-Line head-height guide, and instant aimpro.world web launch.",
+                    )
+                    .color(Color32::from_rgb(156, 170, 190)),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Open aimpro.world ↗").clicked() {
+                    open_url("https://aimpro.world/");
+                    app.notify("Opened aimpro.world in browser");
+                }
+            });
+        });
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            kpi_card(
+                ui,
+                "1:1 VALORANT Sens",
+                &format!("{val_sens:.3}"),
+                &format!("{:.2} cm/360 @ {} DPI", profile.active_cm_per_360, profile.dpi as u32),
+                acc,
+            );
+            kpi_card(
+                ui,
+                "Best Pre-Aim Accuracy",
+                if run_count > 0 { format!("{best_acc:.1}%") } else { "-".into() }.as_str(),
+                &format!("{run_count} pre-aim runs"),
+                Color32::WHITE,
+            );
+            kpi_card(
+                ui,
+                "Difficulty Tier",
+                app.practice_difficulty.label(),
+                &format!(
+                    "Target ×{:.2} · Speed ×{:.2}",
+                    app.practice_difficulty.radius_scale(),
+                    app.practice_difficulty.speed_scale()
+                ),
+                Color32::WHITE,
+            );
+        });
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut app.preaim_show_head_line, "Show Head-Level H-Line");
+            ui.separator();
+            ui.label("Duration:");
+            ui.add(egui::Slider::new(&mut app.preaim_duration_sec, 20.0..=120.0).suffix(" s"));
+            ui.separator();
+            if ui
+                .button(egui::RichText::new("Run AimPro Val Drills Playlist").strong().color(acc))
+                .clicked()
+            {
+                app.launch_playlist("aimpro_val_drills");
+            }
+            if ui.button(format!("Copy {val_sens:.3}")).clicked() {
+                ui.ctx().copy_text(format!("{val_sens:.3}"));
+                app.notify(format!("Copied AimPro / VALORANT sens {val_sens:.3}"));
+            }
+        });
+    });
+
+    ui.add_space(10.0);
+    render_pack_grid(ui, app, "aimpro", acc, true);
 }
 
 fn render_okiaimx(ui: &mut Ui, app: &mut AppState, acc: Color32) {
@@ -334,7 +425,7 @@ fn render_pack_grid(ui: &mut Ui, app: &mut AppState, pack: &str, acc: Color32, a
                         egui::RichText::new(format!(
                             "{} · {:.0}s · {}",
                             sc.category.label(),
-                            if pack == "spikeatlas" { app.preaim_duration_sec } else { sc.duration_sec },
+                            if pack == "spikeatlas" || pack == "aimpro" { app.preaim_duration_sec } else { sc.duration_sec },
                             sc.movement.label()
                         ))
                         .size(11.5)
@@ -348,7 +439,7 @@ fn render_pack_grid(ui: &mut Ui, app: &mut AppState, pack: &str, acc: Color32, a
                         if apply_opts {
                             tuned.target_radius = (tuned.target_radius * app.practice_difficulty.radius_scale()).clamp(0.12, 1.2);
                             tuned.speed *= app.practice_difficulty.speed_scale();
-                            if pack == "spikeatlas" {
+                            if pack == "spikeatlas" || pack == "aimpro" {
                                 tuned.duration_sec = app.preaim_duration_sec;
                                 tuned.show_head_line = app.preaim_show_head_line;
                             }
